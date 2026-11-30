@@ -52,9 +52,16 @@ weight = 30
   [module.hugoVersion]
     extended = false
     min = "0.116.0"
+    [outputFormats]
+
+[outputFormats.ToolsJSON]
+    mediaType = "application/json"
+    baseName = "useful-tools"
+    isPlainText = true
+    notAlternative = true
 
 [outputs]
-  home = ["HTML", "JSON", "RSS"]
+  home = ["HTML", "JSON", "RSS", "ToolsJSON"]
   page = ["HTML", "JSON"]
 [outputFormats.channel]
 mediaType = "application/json"

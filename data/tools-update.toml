@@ -1,0 +1,681 @@
+[[tools]]
+title = "Age Calculator"
+hi_title = "आयु कैलकुलेटर"
+tool_icon = "icons/age-calculator.svg"
+tools_code = """
+
+<div class="age-calculator">
+  <h2>Age Calculator</h2>
+  <p>अपनी जन्मतिथि दर्ज करके सही आयु जानें।</p>
+
+  <label for="dob">जन्मतिथि (Date of Birth)</label>
+  <input type="date" id="dob">
+
+  <label for="asof">किस तारीख तक आयु निकालें?</label>
+  <input type="date" id="asof">
+
+  <button onclick="calculateAge()">Calculate Age</button>
+  <button class="reset" onclick="resetAge()">Reset</button>
+
+  <div id="result" class="age-result" style="display:none">
+    <h3>आपकी आयु</h3>
+    <div class="age-main" id="mainAge"></div>
+    <div class="age-grid">
+      <div><strong id="years">0</strong><span>वर्ष</span></div>
+      <div><strong id="months">0</strong><span>महीने</span></div>
+      <div><strong id="days">0</strong><span>दिन</span></div>
+      <div><strong id="totalDays">0</strong><span>कुल दिन</span></div>
+    </div>
+    <p id="birthday"></p>
+    <button onclick="shareAge()">Share Result</button>
+  </div>
+  <p id="error" style="color:red"></p>
+</div>
+
+<style>
+.age-calculator {
+  max-width:500px;
+  margin:20px auto;
+  padding:22px;
+  border:1px solid #ddd;
+  border-radius:12px;
+  background:#fff;
+  font-family:Arial,sans-serif;
+  box-sizing:border-box;
+}
+.age-calculator h2 {
+  text-align:center;
+  margin-top:0;
+  color:#1769aa;
+}
+.age-calculator p {color:#555;text-align:center}
+.age-calculator label {
+  display:block;
+  margin:15px 0 7px;
+  font-weight:600;
+}
+.age-calculator input {
+  width:100%;
+  padding:12px;
+  border:1px solid #ccc;
+  border-radius:7px;
+  box-sizing:border-box;
+  font-size:16px;
+}
+.age-calculator button {
+  width:100%;
+  padding:12px;
+  margin-top:15px;
+  border:0;
+  border-radius:7px;
+  background:#1769aa;
+  color:white;
+  font-size:16px;
+  cursor:pointer;
+}
+.age-calculator button.reset {background:#666}
+.age-result {
+  margin-top:22px;
+  padding:15px;
+  border-radius:10px;
+  background:#f0f7ff;
+  text-align:center;
+}
+.age-result h3 {color:#1769aa}
+.age-main {
+  font-size:24px;
+  font-weight:bold;
+  color:#16834a;
+  margin:15px 0;
+}
+.age-grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.age-grid div {
+  padding:15px 5px;
+  background:white;
+  border:1px solid #ddd;
+  border-radius:8px;
+}
+.age-grid strong {
+  display:block;
+  font-size:23px;
+  color:#1769aa;
+}
+.age-grid span {font-size:13px;color:#555}
+</style>
+
+<script>
+(function(){
+  const dob = document.getElementById("dob");
+  const asof = document.getElementById("asof");
+  const today = new Date();
+
+  function formatDate(d) {
+    return [
+      d.getFullYear(),
+      String(d.getMonth()+1).padStart(2,"0"),
+      String(d.getDate()).padStart(2,"0")
+    ].join("-");
+  }
+
+  asof.value = formatDate(today);
+  dob.max = formatDate(today);
+  asof.min = "0001-01-01";
+
+  function parseDate(value) {
+    if(!value) return null;
+    const [y,m,d] = value.split("-").map(Number);
+    const date = new Date(y,m-1,d);
+    if(date.getFullYear()!==y ||
+       date.getMonth()!==m-1 ||
+       date.getDate()!==d) return null;
+    return date;
+  }
+
+  function addMonths(date, count) {
+    const year = date.getFullYear();
+    const month = date.getMonth()+count;
+    const day = date.getDate();
+    const target = new Date(year,month,1);
+    const last = new Date(target.getFullYear(),target.getMonth()+1,0).getDate();
+    target.setDate(Math.min(day,last));
+    return target;
+  }
+
+  window.calculateAge = function() {
+    const birth = parseDate(dob.value);
+    const end = parseDate(asof.value);
+    const error = document.getElementById("error");
+    const result = document.getElementById("result");
+
+    error.textContent = "";
+    result.style.display = "none";
+
+    if(!birth || !end) {
+      error.textContent = "कृपया दोनों तारीख सही दर्ज करें।";
+      return;
+    }
+
+    if(end < birth) {
+      error.textContent = "जन्मतिथि भविष्य की तारीख नहीं हो सकती।";
+      return;
+    }
+
+    let y = end.getFullYear()-birth.getFullYear();
+    let anniversary = addMonths(birth,y*12);
+
+    if(anniversary > end) {
+      y--;
+      anniversary = addMonths(birth,y*12);
+    }
+
+    let m = (end.getFullYear()-anniversary.getFullYear())*12 +
+            end.getMonth()-anniversary.getMonth();
+
+    let monthDate = addMonths(anniversary,m);
+    if(monthDate > end) {
+      m--;
+      monthDate = addMonths(anniversary,m);
+    }
+
+    const d = Math.round((end-monthDate)/86400000);
+    const total = Math.round((end-birth)/86400000);
+
+    document.getElementById("years").textContent = y;
+    document.getElementById("months").textContent = m;
+    document.getElementById("days").textContent = d;
+    document.getElementById("totalDays").textContent = total;
+    document.getElementById("mainAge").textContent =
+      `${y} वर्ष ${m} महीने ${d} दिन`;
+
+    const next = addMonths(birth,
+      Math.max(0,Math.floor((end.getFullYear()-birth.getFullYear())*12 +
+      end.getMonth()-birth.getMonth())/12+1)*12);
+
+    const nextBirthday = next < end ? addMonths(next,12) : next;
+    const remaining = Math.round((nextBirthday-end)/86400000);
+
+    document.getElementById("birthday").textContent =
+      `अगला जन्मदिन: ${formatDate(nextBirthday)} (${remaining} दिन शेष)`;
+
+    result.style.display = "block";
+  };
+
+  window.resetAge = function() {
+    dob.value = "";
+    asof.value = formatDate(today);
+    document.getElementById("result").style.display = "none";
+    document.getElementById("error").textContent = "";
+  };
+
+  window.shareAge = function() {
+    const text = "मेरी आयु: " +
+      document.getElementById("mainAge").textContent;
+    if(navigator.share) {
+      navigator.share({title:"Age Calculator",text});
+    } else if(navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      alert("परिणाम कॉपी हो गया!");
+    }
+  };
+})();
+</script>
+
+"""
+
+[[tools]]
+title = "Percentage Calculator"
+hi_title = "प्रतिशत कैलकुलेटर"
+tool_icon = "icons/percentage-calculator.svg"
+tools_code = """
+
+<div class="percentage-tool">
+  <h2>Percentage Calculator</h2>
+  <p>आसानी से प्रतिशत की गणना करें</p>
+
+  <div class="tabs">
+    <button class="active" onclick="showTab(0)">प्रतिशत निकालें</button>
+    <button onclick="showTab(1)">कितने प्रतिशत?</button>
+    <button onclick="showTab(2)">वृद्धि / कमी</button>
+  </div>
+
+  <!-- Calculator 1 -->
+  <div class="calc active">
+    <label>प्रतिशत (%)</label>
+    <input type="number" id="p1" placeholder="जैसे 20">
+    <label>कुल संख्या</label>
+    <input type="number" id="n1" placeholder="जैसे 500">
+    <button class="calculate" onclick="calculate(0)">गणना करें</button>
+    <div class="result" id="r0">परिणाम यहाँ दिखाई देगा</div>
+  </div>
+
+  <!-- Calculator 2 -->
+  <div class="calc">
+    <label>प्राप्त संख्या</label>
+    <input type="number" id="p2" placeholder="जैसे 80">
+    <label>कुल संख्या</label>
+    <input type="number" id="n2" placeholder="जैसे 100">
+    <button class="calculate" onclick="calculate(1)">गणना करें</button>
+    <div class="result" id="r1">परिणाम यहाँ दिखाई देगा</div>
+  </div>
+
+  <!-- Calculator 3 -->
+  <div class="calc">
+    <label>पहली संख्या</label>
+    <input type="number" id="p3" placeholder="जैसे 500">
+    <label>दूसरी संख्या</label>
+    <input type="number" id="n3" placeholder="जैसे 600">
+    <button class="calculate" onclick="calculate(2)">गणना करें</button>
+    <div class="result" id="r2">परिणाम यहाँ दिखाई देगा</div>
+  </div>
+</div>
+
+<style>
+.percentage-tool {
+  max-width: 520px;
+  margin: 20px auto;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-family: Arial, sans-serif;
+  color: #222;
+  box-sizing: border-box;
+}
+.percentage-tool h2 {
+  text-align: center;
+  margin: 0 0 6px;
+  font-size: 23px;
+}
+.percentage-tool p {
+  text-align: center;
+  color: #777;
+  margin-bottom: 20px;
+}
+.percentage-tool .tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.percentage-tool button {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 11px 8px;
+  font-size: 13px;
+}
+.percentage-tool .tabs button {
+  flex: 1;
+  background: #f1f3f5;
+  color: #333;
+}
+.percentage-tool .tabs button.active {
+  background: #1769d2;
+  color: white;
+}
+.percentage-tool .calc {
+  display: none;
+}
+.percentage-tool .calc.active {
+  display: block;
+}
+.percentage-tool label {
+  display: block;
+  font-weight: 600;
+  margin: 13px 0 7px;
+  font-size: 14px;
+}
+.percentage-tool input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #d5d9df;
+  border-radius: 6px;
+  font-size: 16px;
+  outline: none;
+}
+.percentage-tool input:focus {
+  border-color: #1769d2;
+}
+.percentage-tool .calculate {
+  width: 100%;
+  margin-top: 20px;
+  background: #1769d2;
+  color: white;
+  font-weight: bold;
+  font-size: 15px;
+}
+.percentage-tool .calculate:hover {
+  background: #1055ad;
+}
+.percentage-tool .result {
+  margin-top: 18px;
+  padding: 16px;
+  text-align: center;
+  background: #f0f7ff;
+  border-radius: 8px;
+  color: #1769d2;
+  font-weight: bold;
+  font-size: 19px;
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
+@media(max-width:400px) {
+  .percentage-tool { padding: 14px; }
+  .percentage-tool .tabs button { font-size: 11px; }
+}
+</style>
+
+<script>
+(function() {
+  const tool = document.querySelector('.percentage-tool');
+  if (!tool) return;
+
+  window.showTab = function(index) {
+    tool.querySelectorAll('.tabs button').forEach((b, i) =>
+      b.classList.toggle('active', i === index)
+    );
+    tool.querySelectorAll('.calc').forEach((c, i) =>
+      c.classList.toggle('active', i === index)
+    );
+  };
+
+  window.calculate = function(type) {
+    const get = id => Number(tool.querySelector('#' + id).value);
+    let a, b, result, message;
+
+    if (type === 0) {
+      a = get('p1'); b = get('n1');
+      if (!tool.querySelector('#p1').value || !tool.querySelector('#n1').value)
+        return alert('दोनों संख्याएँ दर्ज करें।');
+      result = (a * b) / 100;
+      message = a + '% of ' + b + ' = ' + result;
+    }
+
+    if (type === 1) {
+      a = get('p2'); b = get('n2');
+      if (!tool.querySelector('#p2').value || !tool.querySelector('#n2').value)
+        return alert('दोनों संख्याएँ दर्ज करें।');
+      if (b === 0) return alert('कुल संख्या शून्य नहीं हो सकती।');
+      result = (a / b) * 100;
+      message = a + ' = ' + result.toFixed(2) + '% of ' + b;
+    }
+
+    if (type === 2) {
+      a = get('p3'); b = get('n3');
+      if (!tool.querySelector('#p3').value || !tool.querySelector('#n3').value)
+        return alert('दोनों संख्याएँ दर्ज करें।');
+      if (a === 0) return alert('पहली संख्या शून्य नहीं हो सकती।');
+      result = ((b - a) / Math.abs(a)) * 100;
+      message = result > 0
+        ? 'वृद्धि: ' + result.toFixed(2) + '%'
+        : result < 0
+        ? 'कमी: ' + Math.abs(result).toFixed(2) + '%'
+        : 'कोई बदलाव नहीं (0%)';
+    }
+
+    tool.querySelector('#r' + type).textContent = message;
+  };
+})();
+</script>
+"""
+[[tools]]
+title = "PDate Calculator"
+hi_title = "दिनांक कैलकुलेटर"
+tool_icon = "icons/date-calculator.svg"
+tools_code = """
+<div class="date-calculator">
+  <h2>📅 Date Calculator</h2>
+
+  <div class="dc-tabs">
+    <button class="active" data-tab="diff">Date Difference</button>
+    <button data-tab="change">Add / Subtract</button>
+  </div>
+
+  <div id="dc-diff" class="dc-panel">
+    <label>Start Date</label>
+    <input type="date" id="dc-start">
+
+    <label>End Date</label>
+    <input type="date" id="dc-end">
+
+    <label class="dc-check">
+      <input type="checkbox" id="dc-inclusive">
+      Include end date
+    </label>
+
+    <button class="dc-btn" onclick="dateDifference()">Calculate Difference</button>
+  </div>
+
+  <div id="dc-change" class="dc-panel" hidden>
+    <label>Select Date</label>
+    <input type="date" id="dc-base">
+
+    <label>Number of Days</label>
+    <input type="number" id="dc-days" min="0" placeholder="Enter days">
+
+    <div class="dc-options">
+      <button class="active" data-mode="add">+ Add Days</button>
+      <button data-mode="subtract">− Subtract Days</button>
+    </div>
+
+    <button class="dc-btn" onclick="changeDate()">Calculate Date</button>
+  </div>
+
+  <div id="dc-result" class="dc-result" hidden></div>
+</div>
+
+<style>
+.date-calculator {
+  max-width: 550px;
+  margin: 20px auto;
+  padding: 22px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fff;
+  color: #222;
+  font-family: Arial,sans-serif;
+  box-sizing: border-box;
+}
+.date-calculator * { box-sizing: border-box; }
+.date-calculator h2 {
+  text-align: center;
+  margin: 0 0 20px;
+}
+.dc-tabs,.dc-options {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.dc-tabs button,.dc-options button {
+  flex: 1;
+  padding: 11px 5px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  background: #f5f5f5;
+  cursor: pointer;
+}
+.dc-tabs button.active,.dc-options button.active {
+  background: #1769aa;
+  color: white;
+  border-color: #1769aa;
+}
+.date-calculator label {
+  display: block;
+  margin: 13px 0 7px;
+  font-weight: 600;
+}
+.date-calculator input[type="date"],
+.date-calculator input[type="number"] {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  font-size: 15px;
+}
+.date-calculator .dc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+}
+.dc-btn {
+  width: 100%;
+  margin-top: 18px;
+  padding: 13px;
+  background: #1769aa;
+  color: white;
+  border: 0;
+  border-radius: 7px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.dc-result {
+  margin-top: 20px;
+  padding: 18px;
+  background: #edf6ff;
+  border-radius: 9px;
+  text-align: center;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.dc-result strong {
+  color: #1769aa;
+  font-size: 25px;
+}
+.dc-result .dc-date {
+  font-size: 19px;
+  font-weight: bold;
+}
+@media(max-width:400px) {
+  .date-calculator { padding: 14px; }
+  .dc-tabs button { font-size: 12px; }
+}
+</style>
+
+<script>
+(function(){
+  const root = document.querySelector('.date-calculator');
+  if (!root) return;
+
+  const $ = id => root.querySelector('#dc-' + id);
+  let mode = 'add';
+
+  function parseDate(value) {
+    if (!value) return null;
+    const [y,m,d] = value.split('-').map(Number);
+    return new Date(Date.UTC(y,m-1,d));
+  }
+
+  function formatDate(date) {
+    return date.toLocaleDateString('en-IN', {
+      day:'2-digit', month:'long', year:'numeric',
+      timeZone:'UTC'
+    });
+  }
+
+  function showResult(html) {
+    $('result').innerHTML = html;
+    $('result').hidden = false;
+  }
+
+  function hideResult() {
+    $('result').hidden = true;
+  }
+
+  const today = new Date();
+  const todayValue = [
+    today.getFullYear(),
+    String(today.getMonth()+1).padStart(2,'0'),
+    String(today.getDate()).padStart(2,'0')
+  ].join('-');
+
+  $('start').value = todayValue;
+  $('end').value = todayValue;
+  $('base').value = todayValue;
+
+  root.querySelectorAll('.dc-tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      root.querySelectorAll('.dc-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      $('diff').hidden = btn.dataset.tab !== 'diff';
+      $('change').hidden = btn.dataset.tab !== 'change';
+      hideResult();
+    });
+  });
+
+  root.querySelectorAll('.dc-options button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      root.querySelectorAll('.dc-options button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      hideResult();
+    });
+  });
+
+  window.dateDifference = function() {
+    const start = parseDate($('start').value);
+    const end = parseDate($('end').value);
+
+    if (!start || !end) return alert('Please select both dates.');
+
+    if (end < start) return alert('End date must be after Start date.');
+
+    let total = (end-start)/86400000;
+    if ($('inclusive').checked) total++;
+
+    let years = 0, months = 0;
+    let cursor = new Date(start);
+
+    while (true) {
+      const next = new Date(cursor);
+      next.setUTCFullYear(next.getUTCFullYear()+1);
+      if (next > end) break;
+      cursor = next;
+      years++;
+    }
+
+    while (true) {
+      const next = new Date(Date.UTC(
+        cursor.getUTCFullYear(),
+        cursor.getUTCMonth()+1,
+        cursor.getUTCDate()
+      ));
+      if (next > end) break;
+      cursor = next;
+      months++;
+    }
+
+    const remaining = Math.floor((end-cursor)/86400000);
+
+    showResult(`
+      <strong>${total} Days</strong>
+      <div>${years} Years, ${months} Months, ${remaining} Days</div>
+      <small>${formatDate(start)} – ${formatDate(end)}</small>
+    `);
+  };
+
+  window.changeDate = function() {
+    const date = parseDate($('base').value);
+    const days = Number($('days').value);
+
+    if (!date || $('days').value.trim() === '' ||
+        !Number.isSafeInteger(days) || days < 0) {
+      return alert('Please enter a valid date and number of days.');
+    }
+
+    date.setUTCDate(date.getUTCDate() + (mode === 'add' ? days : -days));
+
+    showResult(`
+      <div>${mode === 'add' ? 'New Date' : 'Previous Date'}</div>
+      <div class="dc-date">${formatDate(date)}</div>
+      <small>${days} Days ${mode === 'add' ? 'Added' : 'Subtracted'}</small>
+    `);
+  };
+})();
+</script>
+
+"""

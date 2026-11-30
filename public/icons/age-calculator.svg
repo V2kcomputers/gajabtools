@@ -1,0 +1,8 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="7" y="9" width="50" height="48" rx="8" fill="#E8F3FF" stroke="#1769AA" stroke-width="3"/>
+  <path d="M7 18a9 9 0 0 1 9-9h32a9 9 0 0 1 9 9v7H7z" fill="#1769AA"/>
+  <path d="M20 5v10M44 5v10" stroke="#1769AA" stroke-width="4" stroke-linecap="round"/>
+  <text x="32" y="43" font-size="20" font-weight="bold" fill="#1769AA" text-anchor="middle">AGE</text>
+  <path d="M20 49h24" stroke="#F59E0B" stroke-width="4" stroke-linecap="round"/>
+</svg>

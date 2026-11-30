@@ -1,0 +1,18 @@
+{{- $toolsList := slice -}}
+
+{{- with index site.Data "tools-update" -}}
+  {{- $items := .tools | default . -}}
+
+  {{- range $items -}}
+    {{- $item := dict
+      "title" (.title | default "")
+      "hi_title" (.hi_title | default .title | default "")
+      "tool_icon" (.tool_icon | default "")
+      "tools_code" (.tools_code | default "")
+    -}}
+
+    {{- $toolsList = $toolsList | append $item -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $toolsList | jsonify (dict "indent" "  ") -}}
