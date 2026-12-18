@@ -8,8 +8,13 @@
       "title" (.title | default "")
       "hi_title" (.hi_title | default .title | default "")
       "tool_icon" (.tool_icon | default "")
-      "tools_code" (.tools_code | default "")
     -}}
+    {{- with .tool_url -}}
+      {{- $item = merge $item (dict "tool_url" .) -}}
+    {{- end -}}
+    {{- with .tools_code -}}
+      {{- $item = merge $item (dict "tools_code" .) -}}
+    {{- end -}}
 
     {{- $toolsList = $toolsList | append $item -}}
   {{- end -}}

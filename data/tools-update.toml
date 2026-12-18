@@ -711,6 +711,6 @@ tools_code = """
 title = "Image Resizer and Reduser"
 hi_title = "फोटो की साईज - बदलें"
 tool_icon = "icons/age-calculator.svg"
-tool_file = "tools/image-resizer-abec.html"
+tool_url = "tools/image-resizer-abec.html"
 
 
