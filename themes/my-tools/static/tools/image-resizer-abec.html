@@ -1540,9 +1540,25 @@
 function downloadOutput() {
   if (!state.outputBlob) return;
   const cleanName = sanitizeFilename(sheetFilenameInput.value || filenameInput.value);
-  const { fileExtension } = getFormatDetails();
+  const { fileExtension, mimeType } = getFormatDetails();
   const fileName = `${cleanName}.${fileExtension}`;
 
+  // Agar Android WebView iframe ke andar hai, to parent ko base64 + filename bhejein
+  if (window.parent && window.parent !== window) {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      window.parent.postMessage({
+        type: 'YJP_TOOL_DOWNLOAD',
+        fileName: fileName,
+        mimeType: mimeType || state.outputBlob.type,
+        dataUrl: reader.result
+      }, '*');
+    };
+    reader.readAsDataURL(state.outputBlob);
+    return;
+  }
+
+  // Normal browser ke liye fallback
   const url = URL.createObjectURL(state.outputBlob);
   const a = document.createElement('a');
   a.style.display = 'none';
@@ -1550,8 +1566,6 @@ function downloadOutput() {
   a.download = fileName;
   document.body.appendChild(a);
   a.click();
-
-  // Turant revoke karne se Android WebView download cancel kar deta hai
   setTimeout(() => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
