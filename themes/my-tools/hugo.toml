@@ -54,14 +54,8 @@ weight = 30
     min = "0.116.0"
     [outputFormats]
 
-[outputFormats.ToolsJSON]
-    mediaType = "application/json"
-    baseName = "useful-tools"
-    isPlainText = true
-    notAlternative = true
-
 [outputs]
-  home = ["HTML", "JSON", "RSS", "ToolsJSON"]
+  home = ["HTML", "JSON", "RSS"]
   page = ["HTML", "JSON"]
 [outputFormats.channel]
 mediaType = "application/json"
