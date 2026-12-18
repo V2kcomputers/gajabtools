@@ -27,6 +27,6 @@
     "hi_title": "फोटो की साईज - बदलें",
     "title": "Image Resizer and Reduser",
     "tool_icon": "icons/age-calculator.svg",
-    "tools_code": "\u003c!-- Full Screen Iframe Div Snippet (with Auto Viewport Fix) --\u003e\r\n\u003cdiv style=\"position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; margin: 0; padding: 0; border: none; overflow: hidden; z-index: 99999; background: #ffffff; isolation: isolate;\"\u003e\r\n    \u003ciframe \r\n        src=\"https://cdn.yojnaportal.com/codex/tools/Image%20resizer-tools.html\" \r\n        allowfullscreen \r\n        loading=\"eager\"\r\n        referrerpolicy=\"no-referrer-when-downgrade\"\r\n        style=\"width: 100%; height: 100%; border: none; margin: 0; padding: 0; display: block;\"\u003e\r\n    \u003c/iframe\u003e\r\n\u003c/div\u003e\r\n\r\n\u003cscript\u003e\r\n(function() {\r\n    var meta = document.querySelector('meta[name=\"viewport\"]');\r\n    if (!meta) {\r\n        meta = document.createElement('meta');\r\n        meta.name = 'viewport';\r\n        document.head.appendChild(meta);\r\n    }\r\n    meta.content = 'width=device-width, initial-scale=1.0';\r\n})();\r\n\u003c/script\u003e\r\n"
+    "tools_code": ""
   }
 ]

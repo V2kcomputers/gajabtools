@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="icon" href="https://www.gstatic.com/play-apps-publisher/play_console_favicon.png" type="image/png">
+  <title>Image Compressor & Editor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <style>
+    :root {
+      --primary: #3182ce;
+      --accent: #eb3b5a;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .img-comp-container {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 20px rgba(0,0,0,0.06);
+    }
+
+    /* TOP BAR */
+    .img-comp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .img-comp-header h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .img-top-actions { display: flex; gap: 8px; }
+    .icon-circle-btn {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .icon-circle-btn.danger { color: #e53e3e; background: #fff5f5; border-color: #fed7d7; }
+
+    /* UPLOAD SCREEN */
+    .img-comp-dropzone {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      text-align: center;
+      margin: 20px;
+      border: 2px dashed #cbd5e0;
+      border-radius: 16px;
+      background: #fdfbfd;
+    }
+    .img-comp-cloud-icon {
+      width: 60px; height: 60px; background: var(--accent); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; margin-bottom: 16px;
+      box-shadow: 0 6px 15px rgba(235, 59, 90, 0.3);
+    }
+    .img-comp-cloud-icon svg { width: 32px; height: 32px; fill: #fff; }
+    .img-comp-drop-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 4px 0; }
+    .img-comp-drop-sub { font-size: 0.85rem; color: var(--muted); margin: 0 0 24px 0; }
+
+    .img-comp-btn-group {
+      display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 260px;
+    }
+    .img-comp-action-btn {
+      border: none; border-radius: 12px; padding: 13px 20px;
+      font-size: 0.95rem; font-weight: 600; color: #fff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    }
+    .btn-upload { background: var(--accent); }
+    .btn-camera { background: #0097e6; }
+    .btn-paste  { background: #8e44ad; }
+
+    /* WORKSPACE */
+    .img-comp-workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      padding-bottom: 92px;
+    }
+
+    /* LIVE SIZE PILL */
+    .size-pill-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .size-pill-badge {
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .size-pill-badge.good { background: var(--green-bg); color: var(--green); }
+    .size-pill-badge.warn { background: var(--red-bg); color: var(--red); }
+
+    /* IMAGE PREVIEW */
+    .img-comp-canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 36vh;
+      min-height: 200px;
+      background: #1a202c;
+      background-image: linear-gradient(45deg, #2d3748 25%, transparent 25%), linear-gradient(-45deg, #2d3748 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2d3748 75%), linear-gradient(-45deg, transparent 75%, #2d3748 75%);
+      background-size: 16px 16px;
+      overflow: auto;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .img-comp-canvas-wrapper img {
+      max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.1s ease;
+    }
+
+    .img-comp-loader {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.65); color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      font-size: 0.85rem;
+    }
+    .img-comp-spinner {
+      width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.3);
+      border-radius: 50%; border-top-color: #fff; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ICON DOCK */
+    .mobile-icon-dock {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      padding: 8px 6px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .dock-btn {
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 7px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .dock-btn .dock-ico { font-size: 1.2rem; line-height: 1; }
+    .dock-btn.active {
+      background: #ebf8ff;
+      border-color: #90cdf4;
+      color: var(--primary);
+    }
+
+    /* COLLAPSIBLE TOOL PANELS */
+    .tool-panel {
+      display: none;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      animation: fadeSlide 0.18s ease;
+    }
+    .tool-panel.open { display: block; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .panel-header h3 { margin: 0; font-size: 0.9rem; color: var(--text); }
+    .panel-close {
+      background: none; border: none; font-size: 1.3rem; color: var(--muted); cursor: pointer; padding: 0 4px;
+    }
+
+    /* FORM ELEMENTS */
+    .img-comp-row { display: flex; gap: 8px; align-items: flex-end; }
+    .img-comp-field { display: flex; flex-direction: column; gap: 4px; flex: 1; margin-bottom: 10px; }
+    .img-comp-field label { font-size: 0.78rem; font-weight: 600; color: #475569; }
+    .img-comp-field input[type="number"],
+    .img-comp-field input[type="text"],
+    .img-comp-field select {
+      width: 100%; padding: 9px 10px; border: 1px solid #cbd5e0; border-radius: 8px;
+      font-size: 0.88rem; background: #fff;
+    }
+    .img-comp-field input[type="range"] { width: 100%; }
+    .img-comp-slider-header { display: flex; justify-content: space-between; font-size: 0.8rem; }
+
+    .img-comp-aspect-btn {
+      height: 38px; width: 38px; background: #e2e8f0; border: 1px solid #cbd5e0;
+      border-radius: 8px; cursor: pointer; font-size: 1rem; margin-bottom: 10px;
+    }
+    .img-comp-aspect-btn.active { background: #ebf8ff; border-color: var(--primary); }
+
+    .img-comp-preset-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px;
+    }
+    .img-comp-preset-btn {
+      background: #fff; border: 1px solid #cbd5e0; border-radius: 6px;
+      font-size: 0.7rem; padding: 6px 2px; cursor: pointer; font-weight: 600;
+    }
+
+    .img-comp-tools-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .img-comp-tool-btn {
+      background: #fff; border: 1px solid #cbd5e0; padding: 9px 4px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.75rem;
+    }
+
+    .img-comp-checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.78rem; margin-top: 6px; }
+
+    /* COMPARE BOX */
+    .img-comp-comparison-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .img-comp-comp-item {
+      position: relative; background: #1a202c; border-radius: 8px; height: 150px;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .img-comp-comp-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .img-comp-badge {
+      position: absolute; top: 5px; left: 5px; background: rgba(0,0,0,0.75);
+      color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;
+    }
+
+    /* INFO TABLE */
+    .img-comp-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; background: #fff; border-radius: 8px; overflow: hidden; }
+    .img-comp-table th, .img-comp-table td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    .img-comp-table th { background: #edf2f7; }
+
+    /* MESSAGE */
+    .img-comp-msg { margin: 10px 14px; padding: 9px 12px; border-radius: 8px; font-size: 0.8rem; }
+    .img-comp-msg.error { background: #fff5f5; border: 1px solid #feb2b2; color: #c53030; }
+    .img-comp-warning { font-size: 0.74rem; color: #c05621; background: #fffaf0; border: 1px solid #fbd38d; padding: 6px 8px; border-radius: 6px; margin-bottom: 8px; }
+
+    /* FIXED BOTTOM BAR */
+    .mobile-bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 60;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.06);
+    }
+    .bottom-export-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+    .bottom-export-main {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bottom-export-main .txt-green { color: var(--green); }
+    .bottom-export-main .txt-red { color: var(--red); }
+    .bottom-export-sub {
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .btn-download {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* DOWNLOAD FORMAT PICKER SHEET */
+    .format-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9998;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .format-sheet-backdrop.open { display: flex; }
+    .format-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 18px 18px 0 0;
+      padding: 16px;
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .format-sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .format-sheet-header h3 { margin: 0; font-size: 1rem; }
+    .sheet-filename-box {
+      margin-bottom: 12px;
+    }
+    .sheet-filename-box label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .sheet-filename-box input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: #f8fafc;
+      color: var(--text);
+    }
+    .format-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .format-option-btn {
+      position: relative;
+      padding: 11px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    /* Hover tooltip showing "Best for..." */
+    .format-option-btn::after {
+      content: attr(data-best);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a202c;
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 10;
+    }
+    .format-option-btn:hover::after,
+    .format-option-btn:focus::after {
+      opacity: 1;
+    }
+    .format-option-btn .fmt-size {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      color: var(--muted);
+    }
+    .format-option-btn .fmt-size.green {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+    .format-option-btn .fmt-size.red {
+      background: var(--red-bg);
+      color: var(--red);
+    }
+    .format-option-btn.selected {
+      background: #ebf8ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* CROP MODAL */
+    .img-comp-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 12px;
+    }
+    .img-comp-modal-card {
+      background: #fff; border-radius: 12px; width: 100%; max-width: 460px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .img-comp-modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    .img-comp-modal-header h3 { margin: 0; font-size: 1rem; }
+    .img-crop-viewport {
+      position: relative; width: 100%; height: 55vh; background: #1a202c;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; touch-action: none; user-select: none;
+    }
+    .img-crop-viewport img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+    .img-crop-box {
+      position: absolute; border: 2px dashed #3182ce;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.55); touch-action: none;
+    }
+    .img-crop-handle {
+      position: absolute; width: 18px; height: 18px; background: #3182ce;
+      border: 2px solid #fff; border-radius: 3px;
+    }
+    .handle-tl { top: -9px; left: -9px; }
+    .handle-tr { top: -9px; right: -9px; }
+    .handle-bl { bottom: -9px; left: -9px; }
+    .handle-br { bottom: -9px; right: -9px; }
+    .img-comp-modal-toolbar {
+      padding: 12px; background: #f8fafc; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .img-crop-aspect-buttons { display: flex; gap: 6px; justify-content: center; }
+    .img-crop-ratio-btn {
+      background: #fff; border: 1px solid #cbd5e0; padding: 6px 12px; border-radius: 6px; font-size: 0.78rem;
+    }
+    .img-crop-ratio-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .img-crop-actions { display: flex; gap: 8px; }
+    .img-comp-btn { flex: 1; padding: 10px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.85rem; }
+    .img-comp-btn-primary { background: var(--primary); color: #fff; }
+    .img-comp-btn-secondary { background: #e2e8f0; color: var(--text); }
+  </style>
+</head>
+<body>
+
+<section id="img-compressor-module" class="img-comp-container">
+
+  <!-- TOP BAR -->
+  <div class="img-comp-header">
+    <h2>📷 Image Resizer</h2>
+    <div class="img-top-actions" id="img-top-actions" style="display:none;">
+      <button type="button" id="img-comp-replace-btn" class="icon-circle-btn" title="Replace Image">🆕</button>
+      <button type="button" id="img-comp-reset-btn" class="icon-circle-btn" title="Reset Settings">↺</button>
+      <button type="button" id="img-comp-remove-btn" class="icon-circle-btn danger" title="Remove Image">🗑️</button>
+    </div>
+  </div>
+
+  <!-- UPLOAD SCREEN -->
+  <div id="img-comp-dropzone" class="img-comp-dropzone">
+    <input type="file" id="img-comp-file-input" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;" />
+    <input type="file" id="img-comp-camera-input" accept="image/*" capture="environment" style="display:none;" />
+
+    <div class="img-comp-cloud-icon">
+      <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+    </div>
+    <h2 class="img-comp-drop-title">Upload Image</h2>
+    <p class="img-comp-drop-sub">JPG, PNG, WEBP, GIF • Export PDF</p>
+
+    <div class="img-comp-btn-group">
+      <button type="button" id="img-comp-browse-btn" class="img-comp-action-btn btn-upload">📁 Select Image</button>
+      <button type="button" id="img-comp-camera-btn" class="img-comp-action-btn btn-camera">📷 Open Camera</button>
+      <button type="button" id="img-comp-paste-btn" class="img-comp-action-btn btn-paste">📋 Paste Image</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="img-comp-workspace" class="img-comp-workspace" style="display:none;">
+
+    <!-- LIVE SIZE STATUS BAR -->
+    <div class="size-pill-bar">
+      <span id="pill-dim">- × - px</span>
+      <span id="pill-size" class="size-pill-badge">- → -</span>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="img-comp-canvas-wrapper">
+      <img id="img-comp-preview-img" alt="Preview" />
+      <div id="img-comp-loader" class="img-comp-loader" style="display:none;">
+        <div class="img-comp-spinner"></div>
+        <span>Processing...</span>
+      </div>
+    </div>
+
+    <!-- ICON DOCK -->
+    <div class="mobile-icon-dock">
+      <button type="button" class="dock-btn active" data-panel="panel-size">
+        <span class="dock-ico">🎯</span><span>Size</span>
+      </button>
+      <button type="button" class="dock-btn" data-panel="panel-resize">
+        <span class="dock-ico">📐</span><span>Resize</span>
+      </button>
+      <button type="button" class="dock-btn" data-panel="panel-format">
+        <span class="dock-ico">📄</span><span>Format</span>
+      </button>
+      <button type="button" class="dock-btn" data-panel="panel-edit">
+        <span class="dock-ico">✂️</span><span>Edit</span>
+      </button>
+      <button type="button" class="dock-btn" data-panel="panel-fx">
+        <span class="dock-ico">🎨</span><span>Effects</span>
+      </button>
+      <button type="button" class="dock-btn" data-panel="panel-info">
+        <span class="dock-ico">ℹ️</span><span>Info</span>
+      </button>
+    </div>
+
+    <!-- PANEL 1: TARGET SIZE (OPEN BY DEFAULT) -->
+    <div id="panel-size" class="tool-panel open">
+      <div class="panel-header">
+        <h3>Target File Size</h3>
+        <button type="button" class="panel-close" data-close="panel-size">&times;</button>
+      </div>
+      <div class="img-comp-row">
+        <div class="img-comp-field">
+          <label for="img-comp-min-target-size">Min Size</label>
+          <select id="img-comp-min-target-size">
+            <option value="0">Auto</option>
+            <option value="10">10 KB</option>
+            <option value="20">20 KB</option>
+            <option value="30">30 KB</option>
+            <option value="50">50 KB</option>
+            <option value="100">100 KB</option>
+            <option value="200">200 KB</option>
+            <option value="500">500 KB</option>
+            <option value="1024">1 MB</option>
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+        <div class="img-comp-field">
+          <label for="img-comp-target-size">Max Size</label>
+          <select id="img-comp-target-size">
+            <option value="0">Auto</option>
+            <option value="10">10 KB</option>
+            <option value="20">20 KB</option>
+            <option value="30">30 KB</option>
+            <option value="50">50 KB</option>
+            <option value="100">100 KB</option>
+            <option value="200">200 KB</option>
+            <option value="300" selected>300 KB</option>
+            <option value="500">500 KB</option>
+            <option value="1024">1 MB</option>
+            <option value="2048">2 MB</option>
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+      </div>
+      <div id="img-comp-min-custom-box" class="img-comp-row" style="display:none;">
+        <div class="img-comp-field"><input type="number" id="img-comp-min-custom-val" value="10" min="0" step="0.1" placeholder="Min" /></div>
+        <div class="img-comp-field" style="max-width:80px;"><select id="img-comp-min-custom-unit"><option value="KB">KB</option><option value="MB">MB</option></select></div>
+      </div>
+      <div id="img-comp-custom-size-box" class="img-comp-row" style="display:none;">
+        <div class="img-comp-field"><input type="number" id="img-comp-custom-val" value="100" min="1" step="0.1" placeholder="Max" /></div>
+        <div class="img-comp-field" style="max-width:80px;"><select id="img-comp-custom-unit"><option value="KB">KB</option><option value="MB">MB</option></select></div>
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header">
+          <label for="img-comp-quality">Quality</label>
+          <span id="img-comp-quality-val">90%</span>
+        </div>
+        <input type="range" id="img-comp-quality" min="1" max="100" value="90" />
+      </div>
+    </div>
+
+    <!-- PANEL 2: RESIZE -->
+    <div id="panel-resize" class="tool-panel">
+      <div class="panel-header">
+        <h3>Dimensions (Pixels)</h3>
+        <button type="button" class="panel-close" data-close="panel-resize">&times;</button>
+      </div>
+      <div class="img-comp-row">
+        <div class="img-comp-field">
+          <label for="img-comp-width">Width (px)</label>
+          <input type="number" id="img-comp-width" min="1" />
+        </div>
+        <button type="button" id="img-comp-aspect-btn" class="img-comp-aspect-btn active" title="Lock Aspect Ratio">🔒</button>
+        <div class="img-comp-field">
+          <label for="img-comp-height">Height (px)</label>
+          <input type="number" id="img-comp-height" min="1" />
+        </div>
+      </div>
+      <div class="img-comp-preset-grid">
+        <button type="button" class="img-comp-preset-btn" data-w="300" data-h="300">300×300</button>
+        <button type="button" class="img-comp-preset-btn" data-w="512" data-h="512">512×512</button>
+        <button type="button" class="img-comp-preset-btn" data-w="600" data-h="600" data-name="passport">Passport</button>
+        <button type="button" class="img-comp-preset-btn" data-w="300" data-h="80" data-name="signature">Sign</button>
+        <button type="button" class="img-comp-preset-btn" data-w="800" data-h="800">800×800</button>
+        <button type="button" class="img-comp-preset-btn" data-w="1024" data-h="768">1024×768</button>
+        <button type="button" class="img-comp-preset-btn" data-w="1280" data-h="720">HD</button>
+        <button type="button" class="img-comp-preset-btn" data-w="1920" data-h="1080">FHD</button>
+      </div>
+    </div>
+
+    <!-- PANEL 3: FORMAT & FILENAME -->
+    <div id="panel-format" class="tool-panel">
+      <div class="panel-header">
+        <h3>Format &amp; Filename</h3>
+        <button type="button" class="panel-close" data-close="panel-format">&times;</button>
+      </div>
+      <div class="img-comp-field">
+        <label for="img-comp-format">Output Format</label>
+        <select id="img-comp-format">
+          <option value="image/jpeg|jpg">JPG</option>
+          <option value="image/jpeg|jpeg">JPEG</option>
+          <option value="application/pdf">PDF Document (.pdf)</option>
+          <option value="image/png">PNG</option>
+          <option value="image/webp">WEBP</option>
+          <option value="image/gif">GIF</option>
+        </select>
+      </div>
+      <div id="img-comp-png-warning" class="img-comp-warning" style="display:none;">
+        PNG/GIF lossless formats hain. Exact target size auto-compression hamesha possible nahi hota.
+      </div>
+      <div class="img-comp-field">
+        <label for="img-comp-filename">Filename (auto lowercase &amp; dash)</label>
+        <input type="text" id="img-comp-filename" value="resized-image" />
+      </div>
+      <div class="img-comp-checkbox-grid">
+        <label><input type="checkbox" id="img-comp-opt-sharpen" /> Sharpen</label>
+        <label><input type="checkbox" id="img-comp-opt-transparency" checked /> Transparency</label>
+        <label><input type="checkbox" id="img-comp-opt-hq" checked /> HQ Scaling</label>
+        <label><input type="checkbox" id="img-comp-opt-fast" /> Fast Mode</label>
+      </div>
+    </div>
+
+    <!-- PANEL 4: EDIT -->
+    <div id="panel-edit" class="tool-panel">
+      <div class="panel-header">
+        <h3>Crop, Rotate &amp; Flip</h3>
+        <button type="button" class="panel-close" data-close="panel-edit">&times;</button>
+      </div>
+      <button type="button" id="img-comp-open-crop-btn" class="img-comp-btn img-comp-btn-primary" style="width:100%; margin-bottom:10px;">✂️ Crop Image</button>
+      <div class="img-comp-tools-grid">
+        <button type="button" id="img-comp-rot-left" class="img-comp-tool-btn">↺ 90°</button>
+        <button type="button" id="img-comp-rot-right" class="img-comp-tool-btn">↻ 90°</button>
+        <button type="button" id="img-comp-flip-h" class="img-comp-tool-btn">↔ Flip H</button>
+        <button type="button" id="img-comp-flip-v" class="img-comp-tool-btn">↕ Flip V</button>
+      </div>
+    </div>
+
+    <!-- PANEL 5: COLOR EFFECTS -->
+    <div id="panel-fx" class="tool-panel">
+      <div class="panel-header">
+        <h3>Color Effects</h3>
+        <button type="button" class="panel-close" data-close="panel-fx">&times;</button>
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Brightness</label><span id="img-fx-brightness-val">100%</span></div>
+        <input type="range" id="img-fx-brightness" min="0" max="200" value="100" />
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Contrast</label><span id="img-fx-contrast-val">100%</span></div>
+        <input type="range" id="img-fx-contrast" min="0" max="200" value="100" />
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Saturation</label><span id="img-fx-saturation-val">100%</span></div>
+        <input type="range" id="img-fx-saturation" min="0" max="200" value="100" />
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Grayscale</label><span id="img-fx-grayscale-val">0%</span></div>
+        <input type="range" id="img-fx-grayscale" min="0" max="100" value="0" />
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Sepia</label><span id="img-fx-sepia-val">0%</span></div>
+        <input type="range" id="img-fx-sepia" min="0" max="100" value="0" />
+      </div>
+      <div class="img-comp-field">
+        <div class="img-comp-slider-header"><label>Blur</label><span id="img-fx-blur-val">0px</span></div>
+        <input type="range" id="img-fx-blur" min="0" max="20" value="0" step="0.5" />
+      </div>
+      <button type="button" id="img-fx-reset-btn" class="img-comp-btn img-comp-btn-secondary" style="width:100%;">Reset Filters</button>
+    </div>
+
+    <!-- PANEL 6: INFO & COMPARE -->
+    <div id="panel-info" class="tool-panel">
+      <div class="panel-header">
+        <h3>Compare &amp; Details</h3>
+        <button type="button" class="panel-close" data-close="panel-info">&times;</button>
+      </div>
+      <div class="img-comp-comparison-box" style="margin-bottom:10px;">
+        <div class="img-comp-comp-item"><span class="img-comp-badge">Original</span><img id="img-comp-orig-img" alt="Original" /></div>
+        <div class="img-comp-comp-item"><span class="img-comp-badge">Output</span><img id="img-comp-out-img" alt="Output" /></div>
+      </div>
+      <table class="img-comp-table">
+        <thead><tr><th>Property</th><th>Original</th><th>Output</th></tr></thead>
+        <tbody>
+          <tr><td>Dimensions</td><td id="img-comp-info-orig-dim">-</td><td id="img-comp-info-out-dim">-</td></tr>
+          <tr><td>File Size</td><td id="img-comp-info-orig-size">-</td><td id="img-comp-info-out-size">-</td></tr>
+          <tr><td>Status</td><td colspan="2" id="img-comp-info-status">-</td></tr>
+          <tr><td>Format</td><td id="img-comp-info-orig-format">-</td><td id="img-comp-info-out-format">-</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="img-comp-msg" class="img-comp-msg" style="display:none;"></div>
+
+    <!-- STICKY BOTTOM BAR -->
+    <div class="mobile-bottom-bar">
+      <div class="bottom-export-info">
+        <div class="bottom-export-main" id="bottom-size-text">0 KB • JPG</div>
+        <div class="bottom-export-sub" id="bottom-sub-text">Old: 0 KB • 0×0 px</div>
+      </div>
+      <button type="button" id="img-comp-download-btn" class="btn-download">⬇️ Download</button>
+    </div>
+
+  </div>
+</section>
+
+<!-- DOWNLOAD FORMAT PICKER SHEET -->
+<div id="format-sheet-backdrop" class="format-sheet-backdrop">
+  <div class="format-sheet">
+    <div class="format-sheet-header">
+      <h3>Export &amp; download</h3>
+      <button type="button" id="format-sheet-close" class="panel-close">&times;</button>
+    </div>
+    <div class="sheet-filename-box">
+      <label for="sheet-filename-input">File name (lowercase &amp; space → dash)</label>
+      <input type="text" id="sheet-filename-input" placeholder="my-image-name" />
+    </div>
+    <div class="format-grid">
+      <button type="button" class="format-option-btn" data-fmt="image/jpeg|jpg" data-best="Best for: Small size &amp; photos" title="Best for: Small size &amp; photos">JPG<span class="fmt-size">...</span></button>
+      <button type="button" class="format-option-btn" data-fmt="image/jpeg|jpeg" data-best="Best for: Standard forms &amp; web" title="Best for: Standard forms &amp; web">JPEG<span class="fmt-size">...</span></button>
+      <button type="button" class="format-option-btn" data-fmt="application/pdf" data-best="Best for: Documents &amp; print" title="Best for: Documents &amp; print">PDF<span class="fmt-size">...</span></button>
+      <button type="button" class="format-option-btn" data-fmt="image/png" data-best="Best for: High quality &amp; transparency" title="Best for: High quality &amp; transparency">PNG<span class="fmt-size">...</span></button>
+      <button type="button" class="format-option-btn" data-fmt="image/webp" data-best="Best for: Fast web &amp; smallest size" title="Best for: Fast web &amp; smallest size">WEBP<span class="fmt-size">...</span></button>
+      <button type="button" class="format-option-btn" data-fmt="image/gif" data-best="Best for: Simple graphics &amp; icons" title="Best for: Simple graphics &amp; icons">GIF<span class="fmt-size">...</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- CROP MODAL -->
+<div id="img-crop-modal" class="img-comp-modal" style="display:none;">
+  <div class="img-comp-modal-card">
+    <div class="img-comp-modal-header">
+      <h3>Crop Image</h3>
+      <button type="button" id="img-crop-close-btn" class="panel-close">&times;</button>
+    </div>
+    <div class="img-crop-viewport" id="img-crop-viewport">
+      <img id="img-crop-target-img" alt="Crop Target" draggable="false" />
+      <div id="img-crop-box" class="img-crop-box">
+        <div class="img-crop-handle handle-tl" data-handle="tl"></div>
+        <div class="img-crop-handle handle-tr" data-handle="tr"></div>
+        <div class="img-crop-handle handle-bl" data-handle="bl"></div>
+        <div class="img-crop-handle handle-br" data-handle="br"></div>
+      </div>
+    </div>
+    <div class="img-comp-modal-toolbar">
+      <div class="img-crop-aspect-buttons">
+        <button type="button" class="img-crop-ratio-btn active" data-ratio="free">Free</button>
+        <button type="button" class="img-crop-ratio-btn" data-ratio="1">1:1</button>
+        <button type="button" class="img-crop-ratio-btn" data-ratio="1.3333">4:3</button>
+        <button type="button" class="img-crop-ratio-btn" data-ratio="1.7777">16:9</button>
+      </div>
+      <div class="img-crop-actions">
+        <button type="button" id="img-crop-cancel-btn" class="img-comp-btn img-comp-btn-secondary">Cancel</button>
+        <button type="button" id="img-crop-apply-btn" class="img-comp-btn img-comp-btn-primary">Apply Crop</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const state = {
+    originalFile: null,
+    baseImage: null,
+    originalWidth: 0,
+    originalHeight: 0,
+    aspectRatio: 1,
+    aspectRatioLocked: true,
+    outputBlob: null,
+    outputCanvas: null,
+    debounceTimer: null,
+    rotation: 0,
+    flipH: false,
+    flipV: false,
+    cropRatio: 'free'
+  };
+
+  const $ = id => document.getElementById(id);
+
+  const dropzone = $('img-comp-dropzone');
+  const fileInput = $('img-comp-file-input');
+  const cameraInput = $('img-comp-camera-input');
+  const workspace = $('img-comp-workspace');
+  const topActions = $('img-top-actions');
+
+  const widthInput = $('img-comp-width');
+  const heightInput = $('img-comp-height');
+  const aspectBtn = $('img-comp-aspect-btn');
+
+  const minTargetSizeSelect = $('img-comp-min-target-size');
+  const minCustomSizeBox = $('img-comp-min-custom-box');
+  const minCustomValInput = $('img-comp-min-custom-val');
+  const minCustomUnitSelect = $('img-comp-min-custom-unit');
+
+  const targetSizeSelect = $('img-comp-target-size');
+  const customSizeBox = $('img-comp-custom-size-box');
+  const customValInput = $('img-comp-custom-val');
+  const customUnitSelect = $('img-comp-custom-unit');
+
+  const formatSelect = $('img-comp-format');
+  const qualityInput = $('img-comp-quality');
+  const qualityValDisplay = $('img-comp-quality-val');
+  const pngWarning = $('img-comp-png-warning');
+
+  const previewImg = $('img-comp-preview-img');
+  const origImg = $('img-comp-orig-img');
+  const outImg = $('img-comp-out-img');
+  const loader = $('img-comp-loader');
+  const filenameInput = $('img-comp-filename');
+  const sheetFilenameInput = $('sheet-filename-input');
+  const msgBox = $('img-comp-msg');
+
+  const formatSheet = $('format-sheet-backdrop');
+
+  const cropModal = $('img-crop-modal');
+  const cropViewport = $('img-crop-viewport');
+  const cropTargetImg = $('img-crop-target-img');
+  const cropBoxEl = $('img-crop-box');
+
+  // Convert filename to lowercase & replace spaces/underscores with dashes
+  function sanitizeFilename(name) {
+    return (name || 'resized-image')
+      .toLowerCase()
+      .trim()
+      .replace(/[\s_]+/g, '-')
+      .replace(/[^a-z0-9\-]/g, '')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '') || 'resized-image';
+  }
+
+  function syncFilenameInputs(sourceInput, targetInput) {
+    const cleaned = sourceInput.value
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9\-]/g, '')
+      .replace(/-+/g, '-');
+    sourceInput.value = cleaned;
+    targetInput.value = cleaned;
+  }
+
+  function getFormatDetails(overrideVal) {
+    const val = overrideVal || formatSelect.value;
+    if (val.includes('|')) {
+      const [mimeType, fileExtension] = val.split('|');
+      return { mimeType, fileExtension: fileExtension.toLowerCase() };
+    }
+    return { mimeType: val, fileExtension: (val === 'application/pdf' ? 'pdf' : val.split('/')[1]).toLowerCase() };
+  }
+
+  function initPanelToggles() {
+    const dockBtns = document.querySelectorAll('.dock-btn');
+    const panels = document.querySelectorAll('.tool-panel');
+
+    dockBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.panel;
+        const targetPanel = $(targetId);
+        const isAlreadyOpen = targetPanel.classList.contains('open');
+
+        panels.forEach(p => p.classList.remove('open'));
+        dockBtns.forEach(b => b.classList.remove('active'));
+
+        if (!isAlreadyOpen) {
+          targetPanel.classList.add('open');
+          btn.classList.add('active');
+        }
+      });
+    });
+
+    document.querySelectorAll('.panel-close[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const panelId = btn.dataset.close;
+        $(panelId).classList.remove('open');
+        const activeBtn = document.querySelector(`.dock-btn[data-panel="${panelId}"]`);
+        if (activeBtn) activeBtn.classList.remove('active');
+      });
+    });
+  }
+
+  function canvasToGifBlob(canvas) {
+    return new Promise(resolve => {
+      const w = canvas.width;
+      const h = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+
+      const bytes = [];
+      const pushStr = s => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
+      const push16 = v => { bytes.push(v & 0xff, (v >> 8) & 0xff); };
+
+      pushStr('GIF89a');
+      push16(w); push16(h);
+      bytes.push(0xF7, 0x00, 0x00);
+
+      for (let i = 0; i < 256; i++) {
+        const r = Math.round(((i >> 5) & 7) * 255 / 7);
+        const g = Math.round(((i >> 2) & 7) * 255 / 7);
+        const b = Math.round((i & 3) * 255 / 3);
+        bytes.push(r, g, b);
+      }
+
+      bytes.push(0x2C);
+      push16(0); push16(0); push16(w); push16(h);
+      bytes.push(0x00, 8);
+      const clearCode = 256, eoiCode = 257;
+
+      const totalPixels = w * h;
+      const indices = new Uint8Array(totalPixels);
+      for (let i = 0; i < totalPixels; i++) {
+        const p = i * 4;
+        indices[i] = ((imgData[p] >> 5) << 5) | ((imgData[p + 1] >> 5) << 2) | (imgData[p + 2] >> 6);
+      }
+
+      let bitBuf = 0, bitCount = 0;
+      const subBlock = [];
+      const flushBlock = () => {
+        if (subBlock.length) {
+          bytes.push(subBlock.length);
+          for (let j = 0; j < subBlock.length; j++) bytes.push(subBlock[j]);
+          subBlock.length = 0;
+        }
+      };
+      const writeCode = code => {
+        bitBuf |= code << bitCount;
+        bitCount += 9;
+        while (bitCount >= 8) {
+          subBlock.push(bitBuf & 0xff);
+          if (subBlock.length === 255) flushBlock();
+          bitBuf >>= 8;
+          bitCount -= 8;
+        }
+      };
+
+      writeCode(clearCode);
+      for (let i = 0; i < totalPixels; i++) {
+        writeCode(indices[i]);
+        if ((i & 127) === 127) writeCode(clearCode);
+      }
+      writeCode(eoiCode);
+      if (bitCount > 0) subBlock.push(bitBuf & 0xff);
+      flushBlock();
+      bytes.push(0x00, 0x3B);
+
+      resolve(new Blob([new Uint8Array(bytes)], { type: 'image/gif' }));
+    });
+  }
+
+  async function calculateFormatSize(fmtVal) {
+    if (!state.outputCanvas || !state.baseImage) return 0;
+    const { mimeType } = getFormatDetails(fmtVal);
+    const q = parseInt(qualityInput.value) / 100;
+
+    if (fmtVal === formatSelect.value && state.outputBlob) {
+      return state.outputBlob.size;
+    }
+
+    if (mimeType === 'application/pdf') {
+      const jpgBlob = await canvasToBlobAsync(state.outputCanvas, 'image/jpeg', q);
+      const pdfBlob = await createPdfBlob(jpgBlob, state.outputCanvas.width, state.outputCanvas.height);
+      return pdfBlob.size;
+    }
+    if (mimeType === 'image/gif') {
+      const gifBlob = await canvasToGifBlob(state.outputCanvas);
+      return gifBlob.size;
+    }
+    const blob = await canvasToBlobAsync(state.outputCanvas, mimeType, q);
+    return blob ? blob.size : 0;
+  }
+
+  function initFormatSheet() {
+    filenameInput.addEventListener('input', () => syncFilenameInputs(filenameInput, sheetFilenameInput));
+    sheetFilenameInput.addEventListener('input', () => syncFilenameInputs(sheetFilenameInput, filenameInput));
+
+    $('img-comp-download-btn').addEventListener('click', async () => {
+      if (!state.baseImage || !state.outputCanvas) return;
+      sheetFilenameInput.value = sanitizeFilename(filenameInput.value);
+      filenameInput.value = sheetFilenameInput.value;
+
+      const origSize = state.originalFile.size;
+      const buttons = document.querySelectorAll('.format-option-btn');
+
+      buttons.forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.fmt === formatSelect.value);
+        const span = btn.querySelector('.fmt-size');
+        span.innerText = '...';
+        span.className = 'fmt-size';
+      });
+      formatSheet.classList.add('open');
+
+      for (const btn of buttons) {
+        try {
+          const sz = await calculateFormatSize(btn.dataset.fmt);
+          const span = btn.querySelector('.fmt-size');
+          span.innerText = formatBytes(sz);
+          span.className = 'fmt-size ' + (sz <= origSize ? 'green' : 'red');
+        } catch {
+          btn.querySelector('.fmt-size').innerText = 'N/A';
+        }
+      }
+    });
+
+    $('format-sheet-close').addEventListener('click', () => formatSheet.classList.remove('open'));
+    formatSheet.addEventListener('click', e => {
+      if (e.target === formatSheet) formatSheet.classList.remove('open');
+    });
+
+    document.querySelectorAll('.format-option-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const chosenFmt = btn.dataset.fmt;
+        formatSheet.classList.remove('open');
+        if (formatSelect.value !== chosenFmt) {
+          formatSelect.value = chosenFmt;
+          const { mimeType } = getFormatDetails(chosenFmt);
+          pngWarning.style.display = (mimeType === 'image/png' || mimeType === 'image/gif') ? 'block' : 'none';
+          await processImage();
+        }
+        downloadOutput();
+      });
+    });
+  }
+
+  function initModule() {
+    initPanelToggles();
+    initFormatSheet();
+
+    $('img-comp-browse-btn').addEventListener('click', () => fileInput.click());
+    $('img-comp-camera-btn').addEventListener('click', () => cameraInput.click());
+    $('img-comp-paste-btn').addEventListener('click', triggerClipboardRead);
+
+    $('img-comp-replace-btn').addEventListener('click', () => fileInput.click());
+    $('img-comp-remove-btn').addEventListener('click', resetModule);
+    $('img-comp-reset-btn').addEventListener('click', resetSettings);
+
+    fileInput.addEventListener('change', e => handleFiles(e.target.files));
+    cameraInput.addEventListener('change', e => handleFiles(e.target.files));
+
+    window.addEventListener('paste', e => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (let item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          handleFiles([item.getAsFile()]);
+          break;
+        }
+      }
+    });
+
+    $('img-comp-rot-left').addEventListener('click', () => { state.rotation = (state.rotation - 90) % 360; triggerProcessDebounced(); });
+    $('img-comp-rot-right').addEventListener('click', () => { state.rotation = (state.rotation + 90) % 360; triggerProcessDebounced(); });
+    $('img-comp-flip-h').addEventListener('click', () => { state.flipH = !state.flipH; triggerProcessDebounced(); });
+    $('img-comp-flip-v').addEventListener('click', () => { state.flipV = !state.flipV; triggerProcessDebounced(); });
+
+    ['brightness', 'contrast', 'saturation', 'grayscale', 'sepia', 'blur'].forEach(fx => {
+      $(`img-fx-${fx}`).addEventListener('input', e => {
+        const unit = fx === 'blur' ? 'px' : '%';
+        $(`img-fx-${fx}-val`).innerText = `${e.target.value}${unit}`;
+        triggerProcessDebounced();
+      });
+    });
+    $('img-fx-reset-btn').addEventListener('click', resetFxControls);
+
+    $('img-comp-open-crop-btn').addEventListener('click', openCropModal);
+    $('img-crop-close-btn').addEventListener('click', closeCropModal);
+    $('img-crop-cancel-btn').addEventListener('click', closeCropModal);
+    $('img-crop-apply-btn').addEventListener('click', applyCrop);
+
+    document.querySelectorAll('.img-crop-ratio-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.img-crop-ratio-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.cropRatio = btn.dataset.ratio;
+        alignCropBoxToRatio();
+      });
+    });
+
+    widthInput.addEventListener('input', () => {
+      if (state.aspectRatioLocked && state.aspectRatio) {
+        heightInput.value = Math.round(widthInput.value / state.aspectRatio);
+      }
+      triggerProcessDebounced();
+    });
+    heightInput.addEventListener('input', () => {
+      if (state.aspectRatioLocked && state.aspectRatio) {
+        widthInput.value = Math.round(heightInput.value * state.aspectRatio);
+      }
+      triggerProcessDebounced();
+    });
+    aspectBtn.addEventListener('click', () => {
+      state.aspectRatioLocked = !state.aspectRatioLocked;
+      aspectBtn.classList.toggle('active', state.aspectRatioLocked);
+      aspectBtn.innerText = state.aspectRatioLocked ? '🔒' : '🔓';
+    });
+
+    document.querySelectorAll('.img-comp-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        widthInput.value = parseInt(btn.dataset.w);
+        heightInput.value = parseInt(btn.dataset.h);
+        if (btn.dataset.name) {
+          const suggested = sanitizeFilename(`${btn.dataset.name}-photo`);
+          filenameInput.value = suggested;
+          sheetFilenameInput.value = suggested;
+        }
+        triggerProcessDebounced();
+      });
+    });
+
+    minTargetSizeSelect.addEventListener('change', () => {
+      minCustomSizeBox.style.display = minTargetSizeSelect.value === 'custom' ? 'flex' : 'none';
+      triggerProcessDebounced();
+    });
+    minCustomValInput.addEventListener('input', triggerProcessDebounced);
+    minCustomUnitSelect.addEventListener('change', triggerProcessDebounced);
+
+    targetSizeSelect.addEventListener('change', () => {
+      customSizeBox.style.display = targetSizeSelect.value === 'custom' ? 'flex' : 'none';
+      triggerProcessDebounced();
+    });
+    customValInput.addEventListener('input', triggerProcessDebounced);
+    customUnitSelect.addEventListener('change', triggerProcessDebounced);
+
+    formatSelect.addEventListener('change', () => {
+      const { mimeType } = getFormatDetails();
+      pngWarning.style.display = (mimeType === 'image/png' || mimeType === 'image/gif') ? 'block' : 'none';
+      triggerProcessDebounced();
+    });
+
+    qualityInput.addEventListener('input', () => {
+      qualityValDisplay.innerText = `${qualityInput.value}%`;
+      triggerProcessDebounced();
+    });
+
+    ['img-comp-opt-sharpen', 'img-comp-opt-transparency', 'img-comp-opt-hq', 'img-comp-opt-fast'].forEach(id => {
+      $(id).addEventListener('change', triggerProcessDebounced);
+    });
+
+    initCropDragAndResize();
+  }
+
+  function resetFxControls() {
+    ['brightness', 'contrast', 'saturation'].forEach(fx => {
+      $(`img-fx-${fx}`).value = 100;
+      $(`img-fx-${fx}-val`).innerText = '100%';
+    });
+    ['grayscale', 'sepia', 'blur'].forEach(fx => {
+      $(`img-fx-${fx}`).value = 0;
+      $(`img-fx-${fx}-val`).innerText = fx === 'blur' ? '0px' : '0%';
+    });
+    triggerProcessDebounced();
+  }
+
+  function openCropModal() {
+    if (!state.baseImage) return;
+    cropTargetImg.src = previewImg.src;
+    cropModal.style.display = 'flex';
+    setTimeout(alignCropBoxToRatio, 50);
+  }
+  function closeCropModal() { cropModal.style.display = 'none'; }
+
+  function alignCropBoxToRatio() {
+    const vRect = cropViewport.getBoundingClientRect();
+    const iRect = cropTargetImg.getBoundingClientRect();
+    let targetW = iRect.width * 0.7;
+    let targetH = iRect.height * 0.7;
+    if (state.cropRatio !== 'free') {
+      const r = parseFloat(state.cropRatio);
+      if (targetW / targetH > r) targetW = targetH * r;
+      else targetH = targetW / r;
+    }
+    cropBoxEl.style.width = `${targetW}px`;
+    cropBoxEl.style.height = `${targetH}px`;
+    cropBoxEl.style.left = `${(iRect.left - vRect.left) + (iRect.width - targetW) / 2}px`;
+    cropBoxEl.style.top = `${(iRect.top - vRect.top) + (iRect.height - targetH) / 2}px`;
+  }
+
+  function initCropDragAndResize() {
+    let mode = null, startX, startY, startL, startT, startW, startH;
+    cropBoxEl.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      mode = e.target.classList.contains('img-crop-handle') ? e.target.dataset.handle : 'move';
+      startX = e.clientX; startY = e.clientY;
+      startL = cropBoxEl.offsetLeft; startT = cropBoxEl.offsetTop;
+      startW = cropBoxEl.offsetWidth; startH = cropBoxEl.offsetHeight;
+      cropBoxEl.setPointerCapture(e.pointerId);
+    });
+    cropBoxEl.addEventListener('pointermove', e => {
+      if (!mode) return;
+      e.preventDefault();
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      const vRect = cropViewport.getBoundingClientRect();
+      const iRect = cropTargetImg.getBoundingClientRect();
+      const minL = iRect.left - vRect.left, minT = iRect.top - vRect.top;
+      const maxR = minL + iRect.width, maxB = minT + iRect.height;
+
+      if (mode === 'move') {
+        cropBoxEl.style.left = `${Math.max(minL, Math.min(startL + dx, maxR - startW))}px`;
+        cropBoxEl.style.top = `${Math.max(minT, Math.min(startT + dy, maxB - startH))}px`;
+      } else {
+        let newL = startL, newT = startT, newW = startW, newH = startH;
+        if (mode.includes('r')) newW = Math.min(maxR - startL, Math.max(30, startW + dx));
+        if (mode.includes('b')) newH = Math.min(maxB - startT, Math.max(30, startH + dy));
+        if (mode.includes('l')) {
+          const pW = Math.max(30, startW - dx);
+          newL = Math.max(minL, startL + (startW - pW));
+          newW = startW + (startL - newL);
+        }
+        if (mode.includes('t')) {
+          const pH = Math.max(30, startH - dy);
+          newT = Math.max(minT, startT + (startH - pH));
+          newH = startH + (startT - newT);
+        }
+        if (state.cropRatio !== 'free') newH = newW / parseFloat(state.cropRatio);
+        cropBoxEl.style.left = `${newL}px`;
+        cropBoxEl.style.top = `${newT}px`;
+        cropBoxEl.style.width = `${newW}px`;
+        cropBoxEl.style.height = `${newH}px`;
+      }
+    });
+    const stop = e => { if (mode) { cropBoxEl.releasePointerCapture(e.pointerId); mode = null; } };
+    cropBoxEl.addEventListener('pointerup', stop);
+    cropBoxEl.addEventListener('pointercancel', stop);
+  }
+
+  function applyCrop() {
+    const box = cropBoxEl.getBoundingClientRect();
+    const iRect = cropTargetImg.getBoundingClientRect();
+    const scaleX = state.originalWidth / iRect.width;
+    const scaleY = state.originalHeight / iRect.height;
+    const cropX = Math.max(0, (box.left - iRect.left) * scaleX);
+    const cropY = Math.max(0, (box.top - iRect.top) * scaleY);
+    const cropW = Math.min(state.originalWidth - cropX, box.width * scaleX);
+    const cropH = Math.min(state.originalHeight - cropY, box.height * scaleY);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, cropW);
+    canvas.height = Math.max(1, cropH);
+    canvas.getContext('2d').drawImage(state.baseImage, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+    const croppedImg = new Image();
+    croppedImg.onload = () => {
+      state.baseImage = croppedImg;
+      state.originalWidth = croppedImg.width;
+      state.originalHeight = croppedImg.height;
+      state.aspectRatio = croppedImg.width / croppedImg.height;
+      widthInput.value = croppedImg.width;
+      heightInput.value = croppedImg.height;
+      closeCropModal();
+      processImage();
+    };
+    croppedImg.src = canvas.toDataURL();
+  }
+
+  async function triggerClipboardRead() {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find(t => t.startsWith('image/'));
+        if (type) {
+          const blob = await item.getType(type);
+          handleFiles([new File([blob], 'pasted-image.png', { type })]);
+          return;
+        }
+      }
+      showError('Clipboard me koi image nahi mili.');
+    } catch {
+      showError('Clipboard permission allow nahi hui.');
+    }
+  }
+
+  function handleFiles(files) {
+    if (!files || !files.length) return;
+    const file = files[0];
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      showError('Sirf JPG, PNG, WEBP ya GIF supported hain.');
+      return;
+    }
+    state.originalFile = file;
+    clearError();
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        state.baseImage = img;
+        state.originalWidth = img.width;
+        state.originalHeight = img.height;
+        state.aspectRatio = img.width / img.height;
+        widthInput.value = img.width;
+        heightInput.value = img.height;
+        const nameNoExt = file.name.substring(0, file.name.lastIndexOf('.')) || 'image';
+        const suggested = sanitizeFilename(`${nameNoExt}-resized`);
+        filenameInput.value = suggested;
+        sheetFilenameInput.value = suggested;
+        origImg.src = URL.createObjectURL(file);
+        dropzone.style.display = 'none';
+        workspace.style.display = 'flex';
+        topActions.style.display = 'flex';
+        processImage();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function triggerProcessDebounced() {
+    clearTimeout(state.debounceTimer);
+    state.debounceTimer = setTimeout(processImage, 180);
+  }
+
+  function renderCanvasAtSize(targetW, targetH) {
+    const isFast = $('img-comp-opt-fast').checked;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(targetW));
+    canvas.height = Math.max(1, Math.round(targetH));
+    const ctx = canvas.getContext('2d', { alpha: $('img-comp-opt-transparency').checked });
+
+    ctx.filter = `brightness(${$('img-fx-brightness').value}%) contrast(${$('img-fx-contrast').value}%) saturate(${$('img-fx-saturation').value}%) grayscale(${$('img-fx-grayscale').value}%) sepia(${$('img-fx-sepia').value}%) blur(${$('img-fx-blur').value}px)`;
+    ctx.imageSmoothingEnabled = $('img-comp-opt-hq').checked && !isFast ? true : !isFast;
+    if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((state.rotation * Math.PI) / 180);
+    ctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+    const rot90 = Math.abs(state.rotation % 180) === 90;
+    const drawW = rot90 ? canvas.height : canvas.width;
+    const drawH = rot90 ? canvas.width : canvas.height;
+    ctx.drawImage(state.baseImage, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    if ($('img-comp-opt-sharpen').checked) {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = Math.min(255, d[i] + (d[i] - (d[i - 4] || d[i])) * 0.2);
+        d[i+1] = Math.min(255, d[i+1] + (d[i+1] - (d[i - 3] || d[i+1])) * 0.2);
+        d[i+2] = Math.min(255, d[i+2] + (d[i+2] - (d[i - 2] || d[i+2])) * 0.2);
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+    return canvas;
+  }
+
+  async function processImage() {
+    if (!state.baseImage) return;
+    loader.style.display = 'flex';
+    clearError();
+    try {
+      const initialW = parseInt(widthInput.value) || state.originalWidth;
+      const initialH = parseInt(heightInput.value) || state.originalHeight;
+      const { mimeType } = getFormatDetails();
+      const minBytes = getMinTargetSizeBytes();
+      const maxBytes = getMaxTargetSizeBytes();
+      const preferredQ = parseInt(qualityInput.value) / 100;
+
+      let finalBlob, finalCanvas;
+
+      if (mimeType === 'image/gif') {
+        finalCanvas = renderCanvasAtSize(initialW, initialH);
+        finalBlob = await canvasToGifBlob(finalCanvas);
+      } else {
+        const internalMime = mimeType === 'application/pdf' ? 'image/jpeg' : mimeType;
+        const pdfOverhead = mimeType === 'application/pdf' ? 2000 : 0;
+        if ((maxBytes > 0 || minBytes > 0) && internalMime !== 'image/png') {
+          const res = await compressToTargetRange(
+            initialW, initialH, internalMime,
+            minBytes > 0 ? Math.max(0, minBytes - pdfOverhead) : 0,
+            maxBytes > 0 ? Math.max(1024, maxBytes - pdfOverhead) : Infinity,
+            preferredQ, mimeType === 'application/pdf'
+          );
+          finalBlob = res.blob;
+          finalCanvas = res.canvas;
+        } else {
+          finalCanvas = renderCanvasAtSize(initialW, initialH);
+          finalBlob = await canvasToBlobAsync(finalCanvas, internalMime, preferredQ);
+        }
+      }
+
+      const previewUrl = URL.createObjectURL(finalBlob);
+      if (mimeType === 'application/pdf') {
+        finalBlob = await createPdfBlob(finalBlob, finalCanvas.width, finalCanvas.height);
+      }
+
+      state.outputCanvas = finalCanvas;
+      state.outputBlob = finalBlob;
+      previewImg.src = previewUrl;
+      outImg.src = previewUrl;
+      updateMetrics(finalBlob.size, finalCanvas.width, finalCanvas.height, minBytes, maxBytes);
+    } catch (err) {
+      showError('Error: ' + err.message);
+    } finally {
+      loader.style.display = 'none';
+    }
+  }
+
+  async function compressToTargetRange(startW, startH, mimeType, minBytes, maxBytes, prefQ, isPdf) {
+    let curW = startW, curH = startH, bestBlob = null, bestCanvas = null, bestDiff = Infinity;
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const canvas = renderCanvasAtSize(curW, curH);
+      let qMin = 0.01, qMax = 1.0, qBest = Math.min(Math.max(prefQ, qMin), qMax);
+      let blob = await canvasToBlobAsync(canvas, mimeType, qBest);
+      for (let i = 0; i < 9; i++) {
+        const sz = blob.size + (isPdf ? 2000 : 0);
+        if (maxBytes !== Infinity && sz > maxBytes) { qMax = qBest; qBest = (qMin + qMax) / 2; }
+        else if (minBytes > 0 && sz < minBytes && qBest < 0.99) { qMin = qBest; qBest = (qMin + qMax) / 2; }
+        else break;
+        blob = await canvasToBlobAsync(canvas, mimeType, qBest);
+      }
+      const checkSz = blob.size + (isPdf ? 2000 : 0);
+      const ok = (maxBytes === Infinity || checkSz <= maxBytes) && (minBytes === 0 || checkSz >= minBytes);
+      const center = maxBytes !== Infinity ? (minBytes > 0 ? (minBytes + maxBytes) / 2 : maxBytes) : minBytes;
+      if (ok || Math.abs(checkSz - center) < bestDiff) {
+        bestDiff = Math.abs(checkSz - center); bestBlob = blob; bestCanvas = canvas;
+      }
+      if (ok) return { blob: bestBlob, canvas: bestCanvas };
+      if (maxBytes !== Infinity && checkSz > maxBytes) {
+        curW = Math.round(curW * 0.88); curH = Math.round(curH * 0.88);
+        if (curW < 5 || curH < 5) break;
+      } else if (minBytes > 0 && checkSz < minBytes && curW < startW) {
+        curW = Math.min(startW, Math.round(curW * 1.15)); curH = Math.min(startH, Math.round(curH * 1.15));
+      } else break;
+    }
+    return { blob: bestBlob, canvas: bestCanvas };
+  }
+
+  async function createPdfBlob(imageBlob, w, h) {
+    if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('jsPDF load nahi hua.');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: w > h ? 'l' : 'p', unit: 'px', format: [w, h] });
+    const b64 = await new Promise((res, rej) => {
+      const r = new FileReader(); r.onloadend = () => res(r.result); r.onerror = rej; r.readAsDataURL(imageBlob);
+    });
+    pdf.addImage(b64, 'JPEG', 0, 0, w, h);
+    return pdf.output('blob');
+  }
+
+  function canvasToBlobAsync(c, m, q) { return new Promise(res => c.toBlob(res, m, q)); }
+
+  function getMinTargetSizeBytes() {
+    const v = minTargetSizeSelect.value;
+    if (v === '0') return 0;
+    if (v === 'custom') return (parseFloat(minCustomValInput.value) || 0) * (minCustomUnitSelect.value === 'MB' ? 1048576 : 1024);
+    return parseFloat(v) * 1024;
+  }
+  function getMaxTargetSizeBytes() {
+    const v = targetSizeSelect.value;
+    if (v === '0') return 0;
+    if (v === 'custom') return (parseFloat(customValInput.value) || 0) * (customUnitSelect.value === 'MB' ? 1048576 : 1024);
+    return parseFloat(v) * 1024;
+  }
+
+  function formatBytes(b) {
+    if (!b) return '0 B';
+    const k = 1024, s = ['B', 'KB', 'MB', 'GB'], i = Math.floor(Math.log(b) / Math.log(k));
+    return parseFloat((b / Math.pow(k, i)).toFixed(1)) + ' ' + s[i];
+  }
+
+  function updateMetrics(outSize, outW, outH, minBytes, maxBytes) {
+    const origSize = state.originalFile.size;
+    const outFmt = getFormatDetails().fileExtension.toUpperCase();
+    const origFmt = (state.originalFile.type.split('/')[1] || 'IMG').toUpperCase();
+    const isSmallerOrEqual = outSize <= origSize;
+    const sizeColorClass = isSmallerOrEqual ? 'txt-green' : 'txt-red';
+
+    $('pill-dim').innerText = `${outW} × ${outH} px`;
+    const pillSize = $('pill-size');
+    pillSize.innerText = `${formatBytes(origSize)} → ${formatBytes(outSize)}`;
+    pillSize.className = 'size-pill-badge ' + (isSmallerOrEqual ? 'good' : 'warn');
+
+    $('bottom-size-text').innerHTML = `<span class="${sizeColorClass}">${formatBytes(outSize)}</span> • ${outFmt}`;
+    $('bottom-sub-text').innerText = `Old: ${formatBytes(origSize)} • ${outW}×${outH} px`;
+
+    $('img-comp-info-orig-dim').innerText = `${state.originalWidth}×${state.originalHeight}`;
+    $('img-comp-info-out-dim').innerText = `${outW}×${outH}`;
+    $('img-comp-info-orig-size').innerText = formatBytes(origSize);
+    $('img-comp-info-out-size').innerText = formatBytes(outSize);
+    $('img-comp-info-status').innerHTML = isSmallerOrEqual
+      ? '<span style="color:#16a34a;font-weight:600;">✔ Reduced / Smaller</span>'
+      : '<span style="color:#dc2626;font-weight:600;">⚠ Larger than Original</span>';
+    $('img-comp-info-orig-format').innerText = origFmt;
+    $('img-comp-info-out-format').innerText = outFmt;
+  }
+
+  function downloadOutput() {
+    if (!state.outputBlob) return;
+    const cleanName = sanitizeFilename(sheetFilenameInput.value || filenameInput.value);
+    const { fileExtension } = getFormatDetails();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(state.outputBlob);
+    a.download = `${cleanName}.${fileExtension}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function resetSettings() {
+    if (!state.originalFile) return;
+    state.rotation = 0; state.flipH = false; state.flipV = false;
+    resetFxControls();
+    widthInput.value = state.originalWidth;
+    heightInput.value = state.originalHeight;
+    state.aspectRatioLocked = true;
+    aspectBtn.classList.add('active'); aspectBtn.innerText = '🔒';
+    minTargetSizeSelect.value = '0'; minCustomSizeBox.style.display = 'none';
+    targetSizeSelect.value = '300'; customSizeBox.style.display = 'none';
+    qualityInput.value = 90; qualityValDisplay.innerText = '90%';
+    formatSelect.value = 'image/jpeg|jpg';
+    processImage();
+  }
+
+  function resetModule() {
+    state.originalFile = null; state.baseImage = null; state.outputBlob = null;
+    fileInput.value = ''; cameraInput.value = '';
+    dropzone.style.display = 'flex';
+    workspace.style.display = 'none';
+    topActions.style.display = 'none';
+    formatSheet.classList.remove('open');
+    document.querySelectorAll('.tool-panel').forEach(p => p.classList.remove('open'));
+    document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+    $('panel-size').classList.add('open');
+    document.querySelector('.dock-btn[data-panel="panel-size"]').classList.add('active');
+    clearError();
+  }
+
+  function showError(t) { msgBox.className = 'img-comp-msg error'; msgBox.innerText = t; msgBox.style.display = 'block'; }
+  function clearError() { msgBox.style.display = 'none'; }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initModule);
+  else initModule();
+})();
+</script>
+</body>
+</html>
