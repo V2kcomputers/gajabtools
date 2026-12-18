@@ -1537,16 +1537,26 @@
     $('img-comp-info-out-format').innerText = outFmt;
   }
 
-  function downloadOutput() {
-    if (!state.outputBlob) return;
-    const cleanName = sanitizeFilename(sheetFilenameInput.value || filenameInput.value);
-    const { fileExtension } = getFormatDetails();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(state.outputBlob);
-    a.download = `${cleanName}.${fileExtension}`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
+function downloadOutput() {
+  if (!state.outputBlob) return;
+  const cleanName = sanitizeFilename(sheetFilenameInput.value || filenameInput.value);
+  const { fileExtension } = getFormatDetails();
+  const fileName = `${cleanName}.${fileExtension}`;
+
+  const url = URL.createObjectURL(state.outputBlob);
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+
+  // Turant revoke karne se Android WebView download cancel kar deta hai
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1500);
+}
 
   function resetSettings() {
     if (!state.originalFile) return;
